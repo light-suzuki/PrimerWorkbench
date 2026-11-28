@@ -12,6 +12,12 @@ This is a source-level focused distribution of
 Unrelated top-level UI panels are removed; this is not the full application with
 hidden tabs.
 
+## 新しく設計したペアと手元の既存ペアを調べる / Checking a primer pair in its reference
+
+Primer3で候補を作る場合も、既存のF/R配列から増幅区間を逆引きする場合も、対象のローカルDBで予測産物を確認できます。片方のプライマーが一致していても、もう片方の位置と向きによっては産物を作れません。候補を選ぶときはペアとしての位置・向き・産物長を見てください。
+
+Design candidates with Primer3 or look up an existing F/R pair against a local database. Inspect both binding positions, orientation and product length. A match to one primer alone leaves open whether that pair can produce an amplicon.
+
 ## Features / 機能
 
 - Design primer pairs with WSL Primer3
