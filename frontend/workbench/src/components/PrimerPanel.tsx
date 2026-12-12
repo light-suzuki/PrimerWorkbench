@@ -1,3 +1,4 @@
+import { useLanguage } from "../utils/language";
 import React, { useMemo, useState } from "react";
 import { bioapiClient } from "../api/bioapiClient";
 import type { PrimerDesignResponse, PrimerPair } from "../types/primers";
@@ -21,6 +22,8 @@ import { useLocalBlastMode } from "../utils/localBlastMode";
 
 // プライマー設計用のシンプルな UI
 export const PrimerPanel: React.FC = () => {
+  const [language] = useLanguage();
+  const text = (ja: string, en: string) => language === "ja" ? ja : en;
   const { options: localDbOptions } = useLocalBlastDbOptions();
   const [sequence, setSequence] = useState<string>("");
   const [productSizeRange, setProductSizeRange] = useState<string>("100-200");
@@ -431,293 +434,311 @@ export const PrimerPanel: React.FC = () => {
   return (
     <section className="seq-result-block">
       <h2 className="panel-title">プライマー設計（Primer3）</h2>
-      <p className="panel-hint">
-        product size range / Tm 条件 / target (1-based) を指定して設計します。テーブル行をクリックすると増幅領域をハイライト表示します。ローカル BLAST DB は選択式で、任意パスは「手動入力」から追加できます。
-      </p>
-      <div className="primer-row" style={{ marginBottom: "0.4rem" }}>
-        <button
-          type="button"
-          className="seq-button secondary"
-          onClick={async () => {
-            let versions: ToolVersionsResponse | null = null;
-            try {
-              versions = await bioapiClient.toolVersions();
-            } catch {
-              versions = null;
-            }
-            const md = buildMarkdownReport(versions);
-            if (!md) return;
-            downloadMarkdown(md, "primer_design");
-          }}
-          disabled={!result}
-        >
-          結果を Markdown として保存
-        </button>
-        <button
-          type="button"
-          className="seq-button secondary"
-          onClick={async () => {
-            let versions: ToolVersionsResponse | null = null;
-            try {
-              versions = await bioapiClient.toolVersions();
-            } catch {
-              versions = null;
-            }
-            const md = buildMarkdownReport(versions);
-            if (!md) return;
-            openPrintViewForMarkdown(md, "プライマー設計レポート");
-          }}
-          disabled={!result}
-        >
-          印刷用ビューを開く（PDF 保存に利用）
-        </button>
-      </div>
       <div className="primer-grid">
-        <div className="primer-controls">
-          <label className="seq-label">
-            テンプレート配列（DNA）:
+        <div className="design-layout">
+          <div className="template-editor">
+            <div className="editor-caption">
+              <label htmlFor="primer-template">{text("テンプレート配列", "Template sequence")}</label>
+              <span>DNA</span>
+            </div>
             <textarea
+              id="primer-template"
               className="seq-textarea"
-              rows={6}
-              placeholder="例: ATGCGT..."
+              rows={9}
+              placeholder={text("ここに DNA 配列を貼り付けてください", "Paste your DNA sequence here")}
+              spellCheck={false}
               value={sequence}
               onChange={(e) => setSequence(e.target.value)}
             />
-          </label>
-
-          <div className="primer-row">
-            <label className="seq-label">
-              増幅させたい産物サイズ（product size range）:
-              <input
-                type="text"
-                className="seq-input"
-                value={productSizeRange}
-                onChange={(e) => setProductSizeRange(e.target.value)}
-                placeholder='例: "100-200" または "100-200 300-400"'
-              />
-            </label>
-
-            <label className="seq-label">
-              候補数（何組ほしいか）:
-              <input
-                type="number"
-                className="seq-input"
-                min={1}
-                max={20}
-                value={numReturn}
-                onChange={(e) =>
-                  setNumReturn(
-                    Number.isNaN(Number(e.target.value))
-                      ? 1
-                      : Number(e.target.value),
-                  )
-                }
-              />
-            </label>
+            <div className="editor-status">
+              <span>{text("入力文字数", "Characters")} <strong>{sequence.length.toLocaleString()}</strong></span>
+              <button type="button" className="link-button" disabled={!sequence} onClick={() => setSequence("")}>
+                {text("入力を消去", "Clear input")}
+              </button>
+            </div>
           </div>
+          <div className="primer-controls design-conditions">
+            <h3>{text("設計条件", "Design settings")}</h3>
+            <div className="primer-row">
+              <label className="seq-label">
+                {text("産物サイズ範囲（bp）", "Product size range (bp)")}
+                <input
+                  type="text"
+                  className="seq-input"
+                  value={productSizeRange}
+                  onChange={(e) => setProductSizeRange(e.target.value)}
+                  placeholder='例: "100-200" または "100-200 300-400"'
+                />
+              </label>
 
-          <div className="primer-row">
-            <button
-              type="button"
-              className="seq-button secondary"
-              onClick={() => setShowPrimer3Advanced((v) => !v)}
-            >
-              {showPrimer3Advanced ? "Primer3 詳細を隠す" : "Primer3 詳細パラメータを表示"}
-            </button>
-          </div>
-          {showPrimer3Advanced && (
-            <div
-              className="primer-row"
-              style={{
-                background: "#f9fafb",
-                border: "1px dashed #9ca3af",
-                borderRadius: "4px",
-                padding: "0.6rem",
-                flexWrap: "wrap",
-                gap: "0.75rem",
-              }}
-            >
               <label className="seq-label">
-                プライマー長 min/opt/max
-                <div style={{ display: "flex", gap: "0.3rem" }}>
-                  <input
-                    type="number"
-                    className="seq-input"
-                    style={{ width: "70px" }}
-                    value={primerMinSize}
-                    onChange={(e) => setPrimerMinSize(Number(e.target.value) || 18)}
-                  />
-                  <input
-                    type="number"
-                    className="seq-input"
-                    style={{ width: "70px" }}
-                    value={primerOptSize}
-                    onChange={(e) => setPrimerOptSize(Number(e.target.value) || 20)}
-                  />
-                  <input
-                    type="number"
-                    className="seq-input"
-                    style={{ width: "70px" }}
-                    value={primerMaxSize}
-                    onChange={(e) => setPrimerMaxSize(Number(e.target.value) || 27)}
-                  />
-                </div>
-              </label>
-              <label className="seq-label">
-                GC% min/max
-                <div style={{ display: "flex", gap: "0.3rem" }}>
-                  <input
-                    type="number"
-                    className="seq-input"
-                    style={{ width: "70px" }}
-                    value={primerMinGc}
-                    onChange={(e) => setPrimerMinGc(Number(e.target.value) || 20)}
-                  />
-                  <input
-                    type="number"
-                    className="seq-input"
-                    style={{ width: "70px" }}
-                    value={primerMaxGc}
-                    onChange={(e) => setPrimerMaxGc(Number(e.target.value) || 80)}
-                  />
-                </div>
-              </label>
-              <label className="seq-label">
-                Salt (mM)
+                {text("候補数", "Pairs")}
                 <input
                   type="number"
                   className="seq-input"
-                  style={{ width: "90px" }}
-                  value={primerSaltMonovalent}
+                  min={1}
+                  max={20}
+                  value={numReturn}
                   onChange={(e) =>
-                    setPrimerSaltMonovalent(Number(e.target.value) || 50)
+                    setNumReturn(
+                      Number.isNaN(Number(e.target.value))
+                        ? 1
+                        : Number(e.target.value),
+                    )
                   }
                 />
               </label>
+            </div>
+
+            <div className="primer-row tm-row">
               <label className="seq-label">
-                DNA 濃度 (nM)
+                最適 Tm（℃）:
                 <input
                   type="number"
                   className="seq-input"
-                  style={{ width: "90px" }}
-                  value={primerDnaConc}
-                  onChange={(e) => setPrimerDnaConc(Number(e.target.value) || 50)}
+                  value={optTm}
+                  step={0.1}
+                  onChange={(e) => setOptTm(Number(e.target.value) || 0)}
                 />
               </label>
-              <span className="seq-hint">
-                Primer3 にそのまま渡すパラメータです。未指定に戻すには 18/20/27, 20–80%, 50/50 を推奨。
-              </span>
+              <label className="seq-label">
+                最小 / 最大 Tm（℃）:
+                <div style={{ display: "flex", gap: "0.4rem" }}>
+                  <input
+                    type="number"
+                    className="seq-input"
+                    value={minTm}
+                    step={0.1}
+                    onChange={(e) => setMinTm(Number(e.target.value) || 0)}
+                    placeholder="min"
+                  />
+                  <input
+                    type="number"
+                    className="seq-input"
+                    value={maxTm}
+                    step={0.1}
+                    onChange={(e) => setMaxTm(Number(e.target.value) || 0)}
+                    placeholder="max"
+                  />
+                </div>
+              </label>
+            </div>
+
+            <details className="design-region">
+              <summary>{text("ターゲットとサブ領域", "Target and subregion")}</summary>
+            <div className="primer-row">
+              <label className="seq-label">
+                ターゲット開始位置（1-based, 任意）:
+                <input
+                  type="number"
+                  className="seq-input"
+                  min={1}
+                  value={targetStart ?? ""}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setTargetStart(Number.isNaN(v) ? null : v);
+                  }}
+                  placeholder="例: 150"
+                />
+              </label>
+              <label className="seq-label">
+                ターゲット長（bp, 任意）:
+                <input
+                  type="number"
+                  className="seq-input"
+                  min={1}
+                  value={targetLength ?? ""}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setTargetLength(Number.isNaN(v) ? null : v);
+                  }}
+                  placeholder="例: 200"
+                />
+              </label>
+            </div>
+            <div className="primer-row">
+              <label className="seq-label">
+                選択サブ領域の開始:
+                <input
+                  type="number"
+                  className="seq-input"
+                  min={1}
+                  value={subregionStart ?? ""}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setSubregionStart(Number.isNaN(v) ? null : v);
+                  }}
+                  placeholder="例: 200"
+                />
+              </label>
+              <label className="seq-label">
+                選択サブ領域の終了:
+                <input
+                  type="number"
+                  className="seq-input"
+                  min={1}
+                  value={subregionEnd ?? ""}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setSubregionEnd(Number.isNaN(v) ? null : v);
+                  }}
+                  placeholder="例: 400"
+                />
+              </label>
+            </div>
+
+            </details>
+            <div className="primer-row">
+              <button
+                type="button"
+                className="disclosure"
+                aria-expanded={showPrimer3Advanced}
+                onClick={() => setShowPrimer3Advanced((v) => !v)}
+              >
+                {text("Primer3 詳細設定", "Primer3 settings")}
+              </button>
+            </div>
+            {showPrimer3Advanced && (
+              <div
+                className="primer-row"
+                style={{
+                  background: "#f9fafb",
+                  border: "1px dashed #9ca3af",
+                  borderRadius: "4px",
+                  padding: "0.6rem",
+                  flexWrap: "wrap",
+                  gap: "0.75rem",
+                }}
+              >
+                <label className="seq-label">
+                  プライマー長 min/opt/max
+                  <div style={{ display: "flex", gap: "0.3rem" }}>
+                    <input
+                      type="number"
+                      className="seq-input"
+                      style={{ width: "70px" }}
+                      value={primerMinSize}
+                      onChange={(e) => setPrimerMinSize(Number(e.target.value) || 18)}
+                    />
+                    <input
+                      type="number"
+                      className="seq-input"
+                      style={{ width: "70px" }}
+                      value={primerOptSize}
+                      onChange={(e) => setPrimerOptSize(Number(e.target.value) || 20)}
+                    />
+                    <input
+                      type="number"
+                      className="seq-input"
+                      style={{ width: "70px" }}
+                      value={primerMaxSize}
+                      onChange={(e) => setPrimerMaxSize(Number(e.target.value) || 27)}
+                    />
+                  </div>
+                </label>
+                <label className="seq-label">
+                  GC% min/max
+                  <div style={{ display: "flex", gap: "0.3rem" }}>
+                    <input
+                      type="number"
+                      className="seq-input"
+                      style={{ width: "70px" }}
+                      value={primerMinGc}
+                      onChange={(e) => setPrimerMinGc(Number(e.target.value) || 20)}
+                    />
+                    <input
+                      type="number"
+                      className="seq-input"
+                      style={{ width: "70px" }}
+                      value={primerMaxGc}
+                      onChange={(e) => setPrimerMaxGc(Number(e.target.value) || 80)}
+                    />
+                  </div>
+                </label>
+                <label className="seq-label">
+                  Salt (mM)
+                  <input
+                    type="number"
+                    className="seq-input"
+                    style={{ width: "90px" }}
+                    value={primerSaltMonovalent}
+                    onChange={(e) =>
+                      setPrimerSaltMonovalent(Number(e.target.value) || 50)
+                    }
+                  />
+                </label>
+                <label className="seq-label">
+                  DNA 濃度 (nM)
+                  <input
+                    type="number"
+                    className="seq-input"
+                    style={{ width: "90px" }}
+                    value={primerDnaConc}
+                    onChange={(e) => setPrimerDnaConc(Number(e.target.value) || 50)}
+                  />
+                </label>
+                <span className="seq-hint">
+                  Primer3 にそのまま渡すパラメータです。未指定に戻すには 18/20/27, 20–80%, 50/50 を推奨。
+                </span>
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="seq-button"
+              onClick={handleDesign}
+              disabled={loading}
+            >
+              {loading ? text("設計中…", "Designing…") : text("プライマーを設計", "Design primers")}
+            </button>
+
+            {error && <p className="seq-error">エラー: {error}</p>}
+          </div>
+
+        </div>
+        <div className="primer-results design-output">
+          <h3>{text("プライマー候補", "Primer pairs")}</h3>
+          {result && (
+            <div className="primer-row" style={{ marginBottom: "0.4rem" }}>
+              <button
+                type="button"
+                className="seq-button secondary"
+                onClick={async () => {
+                  let versions: ToolVersionsResponse | null = null;
+                  try {
+                    versions = await bioapiClient.toolVersions();
+                  } catch {
+                    versions = null;
+                  }
+                  const md = buildMarkdownReport(versions);
+                  if (!md) return;
+                  downloadMarkdown(md, "primer_design");
+                }}
+                disabled={!result}
+              >
+                結果を Markdown として保存
+              </button>
+              <button
+                type="button"
+                className="seq-button secondary"
+                onClick={async () => {
+                  let versions: ToolVersionsResponse | null = null;
+                  try {
+                    versions = await bioapiClient.toolVersions();
+                  } catch {
+                    versions = null;
+                  }
+                  const md = buildMarkdownReport(versions);
+                  if (!md) return;
+                  openPrintViewForMarkdown(md, "プライマー設計レポート");
+                }}
+                disabled={!result}
+              >
+                印刷用ビューを開く（PDF 保存に利用）
+              </button>
             </div>
           )}
 
-          <div className="primer-row">
-            <label className="seq-label">
-              最適 Tm（℃）:
-              <input
-                type="number"
-                className="seq-input"
-                value={optTm}
-                step={0.1}
-                onChange={(e) => setOptTm(Number(e.target.value) || 0)}
-              />
-            </label>
-            <label className="seq-label">
-              最小 / 最大 Tm（℃）:
-              <div style={{ display: "flex", gap: "0.4rem" }}>
-                <input
-                  type="number"
-                  className="seq-input"
-                  value={minTm}
-                  step={0.1}
-                  onChange={(e) => setMinTm(Number(e.target.value) || 0)}
-                  placeholder="min"
-                />
-                <input
-                  type="number"
-                  className="seq-input"
-                  value={maxTm}
-                  step={0.1}
-                  onChange={(e) => setMaxTm(Number(e.target.value) || 0)}
-                  placeholder="max"
-                />
-              </div>
-            </label>
-          </div>
-
-          <div className="primer-row">
-            <label className="seq-label">
-              ターゲット開始位置（1-based, 任意）:
-              <input
-                type="number"
-                className="seq-input"
-                min={1}
-                value={targetStart ?? ""}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setTargetStart(Number.isNaN(v) ? null : v);
-                }}
-                placeholder="例: 150"
-              />
-            </label>
-            <label className="seq-label">
-              ターゲット長（bp, 任意）:
-              <input
-                type="number"
-                className="seq-input"
-                min={1}
-                value={targetLength ?? ""}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setTargetLength(Number.isNaN(v) ? null : v);
-                }}
-                placeholder="例: 200"
-              />
-            </label>
-          </div>
-          <div className="primer-row">
-            <label className="seq-label">
-              選択サブ領域の開始:
-              <input
-                type="number"
-                className="seq-input"
-                min={1}
-                value={subregionStart ?? ""}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setSubregionStart(Number.isNaN(v) ? null : v);
-                }}
-                placeholder="例: 200"
-              />
-            </label>
-            <label className="seq-label">
-              選択サブ領域の終了:
-              <input
-                type="number"
-                className="seq-input"
-                min={1}
-                value={subregionEnd ?? ""}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setSubregionEnd(Number.isNaN(v) ? null : v);
-                }}
-                placeholder="例: 400"
-              />
-            </label>
-          </div>
-
-          <button
-            type="button"
-            className="seq-button"
-            onClick={handleDesign}
-            disabled={loading}
-          >
-            {loading ? "設計中..." : "この配列でプライマーを設計する"}
-          </button>
-
-          {error && <p className="seq-error">エラー: {error}</p>}
-        </div>
-
-        <div className="primer-results">
           {result && (
             <>
               <div className="primer-result-summary">
@@ -1110,8 +1131,13 @@ export const PrimerPanel: React.FC = () => {
             </>
           )}
           {!result && !loading && !error && (
-            <p className="seq-hint">
-              テンプレート配列と product size range を入力し、「プライマーを設計する」を押すと候補が表示されます。
+            <p className="design-empty">
+              <svg width="86" height="40" viewBox="0 0 86 40" fill="none" aria-hidden="true">
+                <path d="M2 16h82M2 24h82" stroke="#93a5bd" strokeWidth="1.5" />
+                <path d="M7 16h72" stroke="#93a5bd" strokeDasharray="1 5" strokeWidth="8" transform="translate(0 4)" />
+                <path d="M6 9h25l-4-4m53 26H55l4 4" stroke="#285caa" strokeWidth="2" />
+              </svg>
+              {text("設計を実行すると、ここに候補が表示されます。行を選ぶと増幅領域を確認できます。", "Designed pairs will appear here. Select a row to inspect its amplified region.")}
             </p>
           )}
         </div>
