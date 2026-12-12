@@ -6,8 +6,8 @@ const PrimerReversePanel = React.lazy(async () => ({ default: (await import("./c
 
 export const productName = "Primer Workbench";
 export const focusedTabs = [
-  { id: "primers", labelJa: "プライマー", labelEn: "Primer design", descriptionJa: "Primer3でプライマーを設計", descriptionEn: "Design primers with Primer3", color: "#7c3aed", Component: PrimerPanel },
-  { id: "primer_blast", labelJa: "PrimerBLAST", labelEn: "PrimerBLAST", descriptionJa: "候補をローカルDBで確認", descriptionEn: "Check candidates against local databases", color: "#4338ca", Component: PrimerBlastPanel },
-  { id: "primer_reverse", labelJa: "Primer逆引き", labelEn: "Primer lookup", descriptionJa: "既存ペアの位置と増幅産物を探索", descriptionEn: "Locate existing pairs and predicted amplicons", color: "#4f46e5", Component: PrimerReversePanel },
+  { id: "primers", labelJa: "プライマー", labelEn: "Primer design", descriptionJa: "Primer3でプライマーを設計", descriptionEn: "Design primers with Primer3", icon: "pair", Component: PrimerPanel },
+  { id: "primer_blast", labelJa: "PrimerBLAST", labelEn: "PrimerBLAST", descriptionJa: "候補をローカルDBで確認", descriptionEn: "Check candidates against local databases", icon: "check", Component: PrimerBlastPanel },
+  { id: "primer_reverse", labelJa: "Primer逆引き", labelEn: "Primer lookup", descriptionJa: "既存ペアの位置と増幅産物を探索", descriptionEn: "Locate existing pairs and predicted amplicons", icon: "search", Component: PrimerReversePanel },
 ] as const;
 
